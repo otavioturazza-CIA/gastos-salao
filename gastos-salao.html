@@ -114,7 +114,10 @@ section.view{display:none;padding-bottom:60px}section.view.on{display:block}
     <div class="box"><h2>Maiores gastos do mês</h2><ul class="top5" id="dTop"></ul></div>
     <div class="box"><h2>Forma de pagamento</h2><div id="dPag"></div></div>
   </div>
-  <div class="box months" style="margin-top:16px"><h2>Últimos 6 meses</h2><div class="cols" id="d6"></div><div class="axis" id="d6e"></div></div>
+  <div class="grid2">
+    <div class="box"><h2>Quanto cada uma gastou</h2><div id="dPes"></div></div>
+    <div class="box months"><h2>Últimos 6 meses</h2><div class="cols" id="d6"></div><div class="axis" id="d6e"></div></div>
+  </div>
 </section>
 
 <style>
@@ -149,14 +152,15 @@ section.view{display:none;padding-bottom:60px}section.view.on{display:block}
     <div class="step"><label for="valor">1. Quanto foi?</label>
       <div class="money"><span>R$</span><input id="valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></div></div>
     <div class="step"><div class="q">2. Com o quê?</div><div class="cats" id="fCats"></div></div>
-    <div class="step"><div class="q">3. Como pagou?</div><div class="pills" id="fPags"></div></div>
-    <div class="step"><label for="data">4. Quando?</label>
+    <div class="step"><div class="q">3. De quem é o gasto?</div><div class="pills" id="fDona"></div></div>
+    <div class="step"><div class="q">4. Como pagou?</div><div class="pills" id="fPags"></div></div>
+    <div class="step"><label for="data">5. Quando?</label>
       <div class="row"><div class="pills"><button type="button" id="bHoje">Hoje</button><button type="button" id="bOntem">Ontem</button></div><input type="date" id="data" class="txt" style="max-width:220px"></div></div>
-    <div class="step"><label for="desc">5. O que foi? <small>(opcional)</small></label>
+    <div class="step"><label for="desc">6. O que foi? <small>(opcional)</small></label>
       <input id="desc" class="txt" placeholder="Ex.: Shampoo 1 litro, conta de luz…" autocomplete="off"></div>
-    <div class="step"><div class="q">6. Quem está lançando?</div>
+    <div class="step"><div class="q">7. Quem está lançando?</div>
       <div class="pills" id="fQuem"></div>
-      <div class="row" style="margin-top:10px"><input id="novoNome" class="txt" placeholder="Digite seu nome" autocomplete="off"><div class="pills"><button type="button" id="bAddNome">Adicionar</button></div></div></div>
+      <details style="margin-top:10px"><summary class="mute" style="cursor:pointer;padding:8px 0">Outra pessoa?</summary><div class="row"><input id="novoNome" class="txt" placeholder="Digite o nome" autocomplete="off"><div class="pills"><button type="button" id="bAddNome">Adicionar</button></div></div></details></div>
     <div class="err" id="fErr"></div>
     <button class="save" id="bSalvar" type="submit">Salvar gasto</button>
     <button class="cancel" id="bCancelar" type="button" hidden>Cancelar edição</button>
@@ -242,7 +246,7 @@ const PAGS=['Pix','Dinheiro','Débito','Crédito','Boleto'];
 
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 
-let L=[],G=[],mes=hoje().slice(0,7),editId=null,cat=null,pag='Pix',quem=ls.get('salao_quem',''),nomesExtras=ls.get('salao_nomes',[]),db=null,modo='carregando',delPend=null;
+let dona=null,L=[],G=[],mes=hoje().slice(0,7),editId=null,cat=null,pag='Pix',quem=ls.get('salao_quem',''),nomesExtras=ls.get('salao_nomes',[]),db=null,modo='carregando',delPend=null;
 
 /* ---------- navegação ---------- */
 const VIEWS=['painel','lancar','lista','log'];
@@ -289,18 +293,23 @@ async function enviar(corpo){
   const d=await r.json();if(d.erro)throw new Error(d.erro);norm(d);marcarOk()}
  finally{enviando=false;renderTudo()}}
 
-function resumo(x){return{valor:x.valor,cat:x.cat,data:x.data,pag:x.pag,desc:x.desc||''}}
+function resumo(x){return{valor:x.valor,cat:x.cat,dona:x.dona||'',data:x.data,pag:x.pag,desc:x.desc||''}}
 function regLog(acao,item,antes){const r={acao,lanc:item.id,quem:quem||'—',em:Date.now(),item:paraPlanilha(resumo(item))};if(antes)r.antes=resumo(antes);return r}
 
 /* ---------- formulário ---------- */
-function nomes(){const s=new Set(nomesExtras);L.forEach(x=>x.quem&&s.add(x.quem));return[...s].sort((a,b)=>a.localeCompare(b,'pt-BR'))}
+const EQUIPE=['Ligia','Nat','Tati'];
+const COR_P={Ligia:'#e8336d',Nat:'#8b5cf6',Tati:'#f59e0b','Salão (geral)':'#6b1d45'};
+const DONAS=[...EQUIPE,'Salão (geral)'];
+function nomes(){const s=new Set(nomesExtras);L.forEach(x=>x.quem&&s.add(x.quem));EQUIPE.forEach(n=>s.delete(n));return[...EQUIPE,...[...s].sort((a,b)=>a.localeCompare(b,'pt-BR'))]}
 function renderForm(){
  $('fCats').innerHTML=CATS.map(([k,n,c])=>`<button type="button" data-k="${k}" style="--c:${c}" aria-pressed="${cat===k}"><span class="dot" style="background:${c}"></span>${n}</button>`).join('');
+ $('fDona').innerHTML=DONAS.map(n=>`<button type="button" data-d="${n}" aria-pressed="${dona===n}">${n}</button>`).join('');
  $('fPags').innerHTML=PAGS.map(p=>`<button type="button" data-p="${p}" aria-pressed="${pag===p}">${p}</button>`).join('');
  const ns=nomes();
  $('fQuem').innerHTML=ns.length?ns.map(n=>`<button type="button" data-n="${esc(n)}" aria-pressed="${quem===n}">${esc(n)}</button>`).join(''):'<span class="mute">Adicione seu nome abaixo (só na primeira vez).</span>';
  const d=$('data').value;$('bHoje').setAttribute('aria-pressed',d===hoje());$('bOntem').setAttribute('aria-pressed',d===ontem())}
 $('fCats').onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;cat=b.dataset.k;renderForm()};
+$('fDona').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;dona=b.dataset.d;renderForm()};
 $('fPags').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;pag=b.dataset.p;renderForm()};
 $('fQuem').onclick=e=>{const b=e.target.closest('[data-n]');if(!b)return;quem=b.dataset.n;ls.set('salao_quem',quem);renderForm()};
 $('bAddNome').onclick=()=>{const n=$('novoNome').value.trim();if(!n)return;if(!nomesExtras.includes(n)){nomesExtras.push(n);ls.set('salao_nomes',nomesExtras)}quem=n;ls.set('salao_quem',quem);$('novoNome').value='';renderForm()};
@@ -312,20 +321,20 @@ $('data').addEventListener('change',renderForm);
 function lerValor(s){s=String(s).replace(/[^\d,.]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?Math.round(n*100):0}
 $('valor').addEventListener('blur',()=>{const c=lerValor($('valor').value);if(c>0)$('valor').value=(c/100).toLocaleString('pt-BR',{minimumFractionDigits:2})});
 
-function limpar(){editId=null;cat=null;pag='Pix';$('valor').value='';$('desc').value='';$('data').value=hoje();$('fErr').textContent='';$('editAviso').style.display='none';$('bCancelar').hidden=true;$('bSalvar').textContent='Salvar gasto';renderForm()}
+function limpar(){editId=null;cat=null;dona=null;pag='Pix';$('valor').value='';$('desc').value='';$('data').value=hoje();$('fErr').textContent='';$('editAviso').style.display='none';$('bCancelar').hidden=true;$('bSalvar').textContent='Salvar gasto';renderForm()}
 $('bCancelar').onclick=()=>{limpar();ir('lista')};
 
-function editar(id){const x=L.find(y=>y.id===id);if(!x)return;editId=id;cat=x.cat;pag=x.pag;
+function editar(id){const x=L.find(y=>y.id===id);if(!x)return;editId=id;cat=x.cat;pag=x.pag;dona=x.dona||null;
  $('valor').value=(x.valor/100).toLocaleString('pt-BR',{minimumFractionDigits:2});$('desc').value=x.desc||'';$('data').value=x.data;
  $('editAviso').style.display='block';$('bCancelar').hidden=false;$('bSalvar').textContent='Salvar alterações';$('fErr').textContent='';renderForm();ir('lancar')}
 
 $('form').addEventListener('submit',async e=>{e.preventDefault();
  const valor=lerValor($('valor').value),data=$('data').value,desc=$('desc').value.trim();
- const falta=[!(valor>0)&&'o valor',!cat&&'a categoria',!data&&'a data',!quem&&'quem está lançando'].filter(Boolean);
+ const falta=[!(valor>0)&&'o valor',!cat&&'a categoria',!dona&&'de quem é o gasto',!data&&'a data',!quem&&'quem está lançando'].filter(Boolean);
  if(falta.length){$('fErr').textContent='Falta preencher: '+falta.join(', ')+'.';return}
  $('fErr').textContent='';const b=$('bSalvar');b.disabled=true;
  const antes=editId?L.find(y=>y.id===editId):null;
- const item={id:editId||uid(),valor,cat,pag,data,desc,quem:antes?.quem||quem,criadoEm:antes?.criadoEm||Date.now()};
+ const item={id:editId||uid(),valor,cat,dona,pag,data,desc,quem:antes?.quem||quem,criadoEm:antes?.criadoEm||Date.now()};
  if(antes){item.editadoEm=Date.now();item.editadoPor=quem}
  const i0=L.findIndex(y=>y.id===item.id);if(i0>=0)L[i0]=item;else L.push(item);
  try{await enviar({acao:'salvar',item:paraPlanilha(item),log:regLog(antes?'editado':'novo',item,antes)});
@@ -356,11 +365,13 @@ function renderPainel(){
  barras($('dCats'),cl);
  const pp={};it.forEach(x=>pp[x.pag]=(pp[x.pag]||0)+x.valor);
  barras($('dPag'),Object.entries(pp).map(([k,v])=>({n:k,c:'var(--berry)',v})).sort((a,b)=>b.v-a.v));
+ const pq={};DONAS.forEach(n=>pq[n]=0);it.forEach(x=>{const n=x.dona||'Não informado';pq[n]=(pq[n]||0)+x.valor});
+ barras($('dPes'),Object.entries(pq).map(([k,v])=>({n:k,c:COR_P[k]||'#a8a29e',v})).sort((a,b)=>b.v-a.v));
  const pd=Array(nd).fill(0);it.forEach(x=>{const d=Number(x.data.slice(8));if(d>=1&&d<=nd)pd[d-1]+=x.valor});
  const md=Math.max(1,...pd);
  $('dDias').innerHTML=pd.map((v,i)=>`<div class="${mes+'-'+p2(i+1)===hj?'hj':''}" style="height:${v/md*100}%" data-tip="Dia ${i+1}: ${brl(v)}"></div>`).join('');
  $('dEixo').innerHTML=pd.map((_,i)=>`<span>${[1,5,10,15,20,25,nd].includes(i+1)?i+1:''}</span>`).join('');
- $('dTop').innerHTML=mx.length?mx.slice(0,5).map(x=>`<li><span class="dot" style="background:${catC(x.cat)}"></span><div class="d">${esc(x.desc||catN(x.cat))}<small>${esc(catN(x.cat))} · ${x.data.slice(8)}/${x.data.slice(5,7)} · ${esc(x.quem)}</small></div><b>${brl(x.valor)}</b></li>`).join(''):'<li class="empty" style="display:block">Nenhum gasto neste mês.</li>';
+ $('dTop').innerHTML=mx.length?mx.slice(0,5).map(x=>`<li><span class="dot" style="background:${catC(x.cat)}"></span><div class="d">${esc(x.desc||catN(x.cat))}<small>${esc(catN(x.cat))} · ${x.data.slice(8)}/${x.data.slice(5,7)}${x.dona?' · de '+esc(x.dona):''}</small></div><b>${brl(x.valor)}</b></li>`).join(''):'<li class="empty" style="display:block">Nenhum gasto neste mês.</li>';
  const ms=[5,4,3,2,1,0].map(k=>addMes(mes,-k)),vs=ms.map(m=>soma(doMes(m))),m6=Math.max(1,...vs);
  $('d6').innerHTML=vs.map((v,i)=>`<div class="${i===5?'hj':''}" style="height:${v/m6*100}%" data-tip="${MESES[ms[i].slice(5)-1]}: ${brl(v)}"></div>`).join('');
  $('d6e').innerHTML=ms.map((m,i)=>`<span>${MES3[m.slice(5)-1]}<br><b style="color:var(--ink)">${brl0(vs[i])}</b></span>`).join('')}
@@ -370,11 +381,11 @@ $('fCat').innerHTML='<option value="">Todas as categorias</option>'+CATS.map(([k
 $('busca').addEventListener('input',renderLista);$('fCat').addEventListener('change',renderLista);
 function renderLista(){
  const q=$('busca').value.trim().toLowerCase(),fc=$('fCat').value;
- const it=doMes(mes).filter(x=>(!fc||x.cat===fc)&&(!q||(x.desc+' '+x.quem+' '+catN(x.cat)).toLowerCase().includes(q))).sort((a,b)=>b.data.localeCompare(a.data)||b.criadoEm-a.criadoEm);
+ const it=doMes(mes).filter(x=>(!fc||x.cat===fc)&&(!q||(x.desc+' '+x.quem+' '+(x.dona||'')+' '+catN(x.cat)).toLowerCase().includes(q))).sort((a,b)=>b.data.localeCompare(a.data)||b.criadoEm-a.criadoEm);
  $('lQtd').textContent=it.length+(it.length===1?' lançamento':' lançamentos');$('lTot').textContent=brl(soma(it));
  if(!it.length){$('lItens').innerHTML='<div class="empty">Nenhum lançamento aqui. Toque em “+ Lançar gasto” para começar.</div>';return}
  const g={};it.forEach(x=>(g[x.data]??=[]).push(x));
- $('lItens').innerHTML=Object.entries(g).map(([d,xs])=>`<div class="dia"><h3><span>${diaLabel(d)}</span><span>${brl(soma(xs))}</span></h3>${xs.map(x=>`<div class="item"><span class="dot" style="background:${catC(x.cat)};width:16px;height:16px"></span><div class="d"><b>${esc(x.desc||catN(x.cat))}</b><small>${esc(catN(x.cat))} · ${esc(x.pag)} · lançado por ${esc(x.quem)}${x.editadoEm?' · editado':''}</small></div><span class="v">${brl(x.valor)}</span><div class="acts">${delPend===x.id?`<button class="sim" data-sim="${esc(x.id)}">Sim, excluir</button><button data-nao="1">Não</button>`:`<button data-ed="${esc(x.id)}">Editar</button><button class="x" data-del="${esc(x.id)}">Excluir</button>`}</div></div>`).join('')}</div>`).join('')}
+ $('lItens').innerHTML=Object.entries(g).map(([d,xs])=>`<div class="dia"><h3><span>${diaLabel(d)}</span><span>${brl(soma(xs))}</span></h3>${xs.map(x=>`<div class="item"><span class="dot" style="background:${catC(x.cat)};width:16px;height:16px"></span><div class="d"><b>${esc(x.desc||catN(x.cat))}</b><small>${esc(catN(x.cat))}${x.dona?' · gasto de '+esc(x.dona):''} · ${esc(x.pag)} · lançado por ${esc(x.quem)}${x.editadoEm?' · editado':''}</small></div><span class="v">${brl(x.valor)}</span><div class="acts">${delPend===x.id?`<button class="sim" data-sim="${esc(x.id)}">Sim, excluir</button><button data-nao="1">Não</button>`:`<button data-ed="${esc(x.id)}">Editar</button><button class="x" data-del="${esc(x.id)}">Excluir</button>`}</div></div>`).join('')}</div>`).join('')}
 $('lItens').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.ed)editar(b.dataset.ed);
  else if(b.dataset.del){delPend=b.dataset.del;renderLista()}
@@ -396,10 +407,11 @@ function renderLog(){
    if(a.valor!==i.valor)m.push('valor '+brl(a.valor)+' → '+brl(i.valor));
    if(a.cat!==i.cat)m.push('categoria '+catN(a.cat)+' → '+catN(i.cat));
    if(a.data!==i.data)m.push('data '+a.data.split('-').reverse().join('/')+' → '+i.data.split('-').reverse().join('/'));
+   if((a.dona||'')!==(i.dona||''))m.push('de quem '+(a.dona||'não informado')+' → '+(i.dona||'não informado'));
    if(a.pag!==i.pag)m.push('pagamento '+a.pag+' → '+i.pag);
    if(a.desc!==i.desc)m.push('descrição “'+a.desc+'” → “'+i.desc+'”');
    det=esc(m.join(' · ')||'sem mudanças');}
-  else det='gasto do dia '+esc((i.data||'').split('-').reverse().join('/'))+' · '+esc(i.pag||'');
+  else det=(i.dona?'gasto de '+esc(i.dona)+' · ':'')+'dia '+esc((i.data||'').split('-').reverse().join('/'))+' · '+esc(i.pag||'');
   const lbl={novo:'Novo',editado:'Editado',excluido:'Excluído'}[r.acao]||r.acao;
   return `<li><span class="tag t-${esc(r.acao)}">${esc(lbl)}</span><span>${txt}</span><small>${quando(r.em)} · ${det}</small></li>`}).join(''):'<li class="empty" style="display:block">Nenhuma ação registrada ainda.</li>'}
 
