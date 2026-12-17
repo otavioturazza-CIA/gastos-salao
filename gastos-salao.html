@@ -53,7 +53,7 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight
 .mesbar{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 0 6px}
 .mnav{display:flex;align-items:center;gap:10px}
 .mnav button{width:48px;height:48px;border-radius:50%;background:var(--soft);font-size:22px;font-weight:600}
-.mesbar strong{font-size:22px;font-weight:600;min-width:200px;text-align:center;text-transform:capitalize}
+.mesbar strong{font-size:22px;font-weight:600;min-width:200px;text-align:center}
 section.view{display:none;padding-bottom:60px}section.view.on{display:block}
 .hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;margin-top:12px}
 @media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
@@ -66,7 +66,8 @@ section.view{display:none;padding-bottom:60px}section.view.on{display:block}
 .up{background:#fde2e2;color:#9b1c1c}.down{background:#dcfce7;color:#14532d}.eq{background:var(--line);color:var(--ink)}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .kpi{border:2px solid var(--line);border-radius:20px;padding:16px}
-.kpi b{display:block;font-size:26px;font-weight:700;line-height:1.15;overflow-wrap:anywhere}
+.kpi b{display:block;font-size:clamp(20px,3vw,26px);font-weight:700;line-height:1.15;overflow-wrap:normal;word-break:normal;hyphens:none}
+#kCat{font-size:clamp(15px,1.9vw,19px);line-height:1.25}
 .kpi span{font-size:14px;color:var(--mute)}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
 @media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
@@ -233,7 +234,7 @@ const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agos
 const MES3=MESES.map(m=>m.slice(0,3));
 const SEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 const addMes=(m,k)=>{let[y,mm]=m.split('-').map(Number);mm+=k;while(mm>12){mm-=12;y++}while(mm<1){mm+=12;y--}return y+'-'+p2(mm)};
-const nomeMes=m=>{const[y,mm]=m.split('-');return MESES[mm-1]+' de '+y};
+const nomeMes=m=>{const[y,mm]=m.split('-');const n=MESES[mm-1];return n[0].toUpperCase()+n.slice(1)+' de '+y};
 const diaLabel=s=>{const[y,m,d]=s.split('-').map(Number);const dt=new Date(y,m-1,d);return (s===hoje()?'hoje, ':s===ontem()?'ontem, ':SEM[dt.getDay()]+', ')+d+' de '+MESES[m-1]};
 const quando=ms=>{const d=new Date(ms);return p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' às '+p2(d.getHours())+':'+p2(d.getMinutes())};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
