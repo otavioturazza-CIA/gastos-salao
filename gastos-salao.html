@@ -50,8 +50,9 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight
 <div id="aviso"></div>
 
 <style>
-.mesbar{display:flex;align-items:center;justify-content:center;gap:10px;padding:18px 0 6px}
-.mesbar button{width:48px;height:48px;border-radius:50%;background:var(--soft);font-size:22px;font-weight:600}
+.mesbar{display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px 0 6px}
+.mnav{display:flex;align-items:center;gap:10px}
+.mnav button{width:48px;height:48px;border-radius:50%;background:var(--soft);font-size:22px;font-weight:600}
 .mesbar strong{font-size:22px;font-weight:600;min-width:200px;text-align:center;text-transform:capitalize}
 section.view{display:none;padding-bottom:60px}section.view.on{display:block}
 .hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;margin-top:12px}
@@ -89,34 +90,41 @@ section.view{display:none;padding-bottom:60px}section.view.on{display:block}
 .top5 .d{flex:1}.top5 small{display:block;color:var(--mute);font-size:13px}
 .empty{text-align:center;padding:30px 10px;color:var(--mute)}
 .months .cols{height:120px}.months .cols div{background:var(--berry);opacity:.35}.months .cols div.hj{opacity:1;background:var(--hot)}
+.stk{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) auto;align-items:center;gap:10px;margin:12px 0;font-size:15px}
+.sb{display:flex;height:26px;border-radius:8px;overflow:hidden;min-width:4px;background:var(--soft)}
+.sb i{display:block;height:100%;border-right:2px solid var(--bg)}.sb i:last-child{border:0}
+.stk em{font-style:normal;font-weight:600;white-space:nowrap}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin-top:10px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:8px;font-size:13px;display:none;z-index:9}
 </style>
 <main class="wrap">
-<div class="mesbar" id="mesbar"><button id="mPrev" aria-label="Mês anterior">‹</button><strong id="mNome"></strong><button id="mNext" aria-label="Próximo mês">›</button></div>
+<div class="mesbar" id="mesbar"><div class="pills modo"><button id="mMes" aria-pressed="true">Mês a mês</button><button id="mTudo" aria-pressed="false">Consolidado</button></div><div class="mnav" id="mnav"><button id="mPrev" aria-label="Mês anterior">‹</button><strong id="mNome"></strong><button id="mNext" aria-label="Próximo mês">›</button></div></div>
 
 <section class="view" id="v-painel">
   <div class="hero">
     <div class="big">
-      <div class="lbl">Total gasto no mês</div>
+      <div class="lbl" id="dTotalL">Total gasto no mês</div>
       <div class="val" id="dTotal">R$ 0,00</div>
       <span class="chip eq" id="dComp"></span>
     </div>
     <div class="kpis">
       <div class="kpi"><b id="kQtd">0</b><span>lançamentos</span></div>
-      <div class="kpi"><b id="kMedia">R$ 0</b><span>média por dia</span></div>
+      <div class="kpi"><b id="kMedia">R$ 0</b><span id="kMediaL">média por dia</span></div>
       <div class="kpi"><b id="kCat">–</b><span>onde mais gastou</span></div>
       <div class="kpi"><b id="kMaior">–</b><span>maior gasto</span></div>
     </div>
   </div>
   <div class="grid2">
     <div class="box"><h2>Por categoria</h2><div id="dCats"></div></div>
-    <div class="box"><h2>Dia a dia</h2><div class="cols" id="dDias"></div><div class="axis" id="dEixo"></div></div>
-    <div class="box"><h2>Maiores gastos do mês</h2><ul class="top5" id="dTop"></ul></div>
+    <div class="box"><h2 id="dDiasT">Dia a dia</h2><div class="cols" id="dDias"></div><div class="axis" id="dEixo"></div></div>
+    <div class="box"><h2 id="dTopT">Maiores gastos do mês</h2><ul class="top5" id="dTop"></ul></div>
     <div class="box"><h2>Forma de pagamento</h2><div id="dPag"></div></div>
   </div>
   <div class="grid2">
     <div class="box"><h2>Quanto cada uma gastou</h2><div id="dPes"></div></div>
-    <div class="box months"><h2>Últimos 6 meses</h2><div class="cols" id="d6"></div><div class="axis" id="d6e"></div></div>
+    <div class="box"><h2>Onde cada uma gastou</h2><div id="dOnde"></div><div class="leg" id="dOndeLeg"></div></div>
+    <div class="box months" id="d6Box" style="grid-column:1/-1"><h2>Últimos 6 meses</h2><div class="cols" id="d6"></div><div class="axis" id="d6e"></div></div>
   </div>
 </section>
 
@@ -345,18 +353,28 @@ $('form').addEventListener('submit',async e=>{e.preventDefault();
 
 /* ---------- painel ---------- */
 const doMes=m=>L.filter(x=>x.data?.startsWith(m));
+let modoV=ls.get('salao_modo','mes');
+const itens=()=>modoV==='tudo'?L:doMes(mes);
+function setModo(m){modoV=m;ls.set('salao_modo',m);$('mMes').setAttribute('aria-pressed',m==='mes');$('mTudo').setAttribute('aria-pressed',m==='tudo');$('mnav').style.visibility=m==='tudo'?'hidden':'visible';renderPainel();renderLista()}
+$('mMes').onclick=()=>setModo('mes');$('mTudo').onclick=()=>setModo('tudo');
 const soma=a=>a.reduce((s,x)=>s+(x.valor||0),0);
 function barras(el,linhas){const max=Math.max(1,...linhas.map(l=>l.v)),tot=linhas.reduce((s,l)=>s+l.v,0)||1;
  el.innerHTML=linhas.length?linhas.map(l=>`<div class="bar"><span>${esc(l.n)}</span><div class="t"><i style="width:${l.v/max*100}%;background:${l.c}"></i></div><em>${brl(l.v)} <small>${Math.round(l.v/tot*100)}%</small></em></div>`).join(''):'<div class="empty">Nenhum gasto neste mês.</div>'}
 function renderPainel(){
- const it=doMes(mes),tot=soma(it),ant=soma(doMes(addMes(mes,-1)));
- $('mNome').textContent=nomeMes(mes);$('dTotal').textContent=brl(tot);
+ const tudo=modoV==='tudo',it=itens(),tot=soma(it),hj=hoje();
+ $('mNome').textContent=tudo?'Todo o período':nomeMes(mes);$('dTotal').textContent=brl(tot);
+ $('dTotalL').textContent=tudo?'Total gasto (todos os meses)':'Total gasto no mês';
+ const mesesComGasto=[...new Set(L.map(x=>x.data.slice(0,7)))].sort();
  const c=$('dComp');
- if(!ant){c.className='chip eq';c.textContent='Sem gastos no mês anterior'}
- else{const p=Math.round((tot-ant)/ant*100);c.className='chip '+(p>0?'up':p<0?'down':'eq');c.textContent=(p>0?'▲ ':p<0?'▼ ':'')+Math.abs(p)+'% vs. '+MESES[addMes(mes,-1).slice(5)-1]+' ('+brl0(ant)+')'}
- const[y,m]=mes.split('-').map(Number),nd=new Date(y,m,0).getDate(),hj=hoje();
- const diasCorridos=mes===hj.slice(0,7)?Number(hj.slice(8)):mes<hj.slice(0,7)?nd:0;
- $('kQtd').textContent=it.length;$('kMedia').textContent=diasCorridos?brl0(tot/diasCorridos):'–';
+ if(tudo){c.className='chip eq';c.textContent=mesesComGasto.length?(mesesComGasto.length===1?'1 mês':mesesComGasto.length+' meses')+' · desde '+MESES[mesesComGasto[0].slice(5)-1]+' de '+mesesComGasto[0].slice(0,4):'Nenhum gasto ainda'}
+ else{const ant=soma(doMes(addMes(mes,-1)));
+  if(!ant){c.className='chip eq';c.textContent='Sem gastos no mês anterior'}
+  else{const p=Math.round((tot-ant)/ant*100);c.className='chip '+(p>0?'up':p<0?'down':'eq');c.textContent=(p>0?'▲ ':p<0?'▼ ':'')+Math.abs(p)+'% vs. '+MESES[addMes(mes,-1).slice(5)-1]+' ('+brl0(ant)+')'}}
+ $('kQtd').textContent=it.length;
+ if(tudo){$('kMediaL').textContent='média por mês';$('kMedia').textContent=mesesComGasto.length?brl0(tot/mesesComGasto.length):'–'}
+ else{const[y,m]=mes.split('-').map(Number),nd=new Date(y,m,0).getDate();
+  const dc=mes===hj.slice(0,7)?Number(hj.slice(8)):mes<hj.slice(0,7)?nd:0;
+  $('kMediaL').textContent='média por dia';$('kMedia').textContent=dc?brl0(tot/dc):'–'}
  const pc={};it.forEach(x=>pc[x.cat]=(pc[x.cat]||0)+x.valor);
  const cl=Object.entries(pc).map(([k,v])=>({n:catN(k),c:catC(k),v})).sort((a,b)=>b.v-a.v);
  $('kCat').textContent=cl[0]?.n||'–';
@@ -366,12 +384,30 @@ function renderPainel(){
  const pp={};it.forEach(x=>pp[x.pag]=(pp[x.pag]||0)+x.valor);
  barras($('dPag'),Object.entries(pp).map(([k,v])=>({n:k,c:'var(--berry)',v})).sort((a,b)=>b.v-a.v));
  const pq={};DONAS.forEach(n=>pq[n]=0);it.forEach(x=>{const n=x.dona||'Não informado';pq[n]=(pq[n]||0)+x.valor});
- barras($('dPes'),Object.entries(pq).map(([k,v])=>({n:k,c:COR_P[k]||'#a8a29e',v})).sort((a,b)=>b.v-a.v));
- const pd=Array(nd).fill(0);it.forEach(x=>{const d=Number(x.data.slice(8));if(d>=1&&d<=nd)pd[d-1]+=x.valor});
- const md=Math.max(1,...pd);
- $('dDias').innerHTML=pd.map((v,i)=>`<div class="${mes+'-'+p2(i+1)===hj?'hj':''}" style="height:${v/md*100}%" data-tip="Dia ${i+1}: ${brl(v)}"></div>`).join('');
- $('dEixo').innerHTML=pd.map((_,i)=>`<span>${[1,5,10,15,20,25,nd].includes(i+1)?i+1:''}</span>`).join('');
- $('dTop').innerHTML=mx.length?mx.slice(0,5).map(x=>`<li><span class="dot" style="background:${catC(x.cat)}"></span><div class="d">${esc(x.desc||catN(x.cat))}<small>${esc(catN(x.cat))} · ${x.data.slice(8)}/${x.data.slice(5,7)}${x.dona?' · de '+esc(x.dona):''}</small></div><b>${brl(x.valor)}</b></li>`).join(''):'<li class="empty" style="display:block">Nenhum gasto neste mês.</li>';
+ const pl=Object.entries(pq).map(([k,v])=>({n:k,c:COR_P[k]||'#a8a29e',v})).sort((a,b)=>b.v-a.v);
+ barras($('dPes'),pl);
+ // onde cada uma gastou
+ const mxp=Math.max(1,...pl.map(p=>p.v)),catsUsadas=new Set();
+ $('dOnde').innerHTML=pl.map(p=>{const seg={};it.filter(x=>(x.dona||'Não informado')===p.n).forEach(x=>seg[x.cat]=(seg[x.cat]||0)+x.valor);
+  const ss=Object.entries(seg).sort((a,b)=>b[1]-a[1]);ss.forEach(([k])=>catsUsadas.add(k));
+  return `<div class="stk"><span>${esc(p.n)}</span><div class="sb" style="width:${p.v/mxp*100}%">${ss.map(([k,v])=>`<i style="flex:${v};background:${catC(k)}" data-tip="${esc(p.n)} · ${esc(catN(k))}: ${brl(v)} (${Math.round(v/p.v*100)}%)"></i>`).join('')}</div><em>${brl(p.v)}</em></div>`}).join('');
+ $('dOndeLeg').innerHTML=[...catsUsadas].map(k=>`<span><i style="background:${catC(k)}"></i>${esc(catN(k))}</span>`).join('');
+ $('dTopT').textContent=tudo?'Maiores gastos':'Maiores gastos do mês';
+ const vazio=tudo?'Nenhum gasto ainda.':'Nenhum gasto neste mês.';
+ $('dTop').innerHTML=mx.length?mx.slice(0,5).map(x=>`<li><span class="dot" style="background:${catC(x.cat)}"></span><div class="d">${esc(x.desc||catN(x.cat))}<small>${esc(catN(x.cat))} · ${x.data.slice(8)}/${x.data.slice(5,7)}${tudo?'/'+x.data.slice(2,4):''}${x.dona?' · de '+esc(x.dona):''}</small></div><b>${brl(x.valor)}</b></li>`).join(''):`<li class="empty" style="display:block">${vazio}</li>`;
+ // gráfico de colunas: dia a dia (mês) ou mês a mês (consolidado)
+ let pts;
+ if(tudo){let ms=[];if(mesesComGasto.length){let m=mesesComGasto[0];const fim=hj.slice(0,7)>mesesComGasto.at(-1)?hj.slice(0,7):mesesComGasto.at(-1);while(m<=fim&&ms.length<36){ms.push(m);m=addMes(m,1)}}
+  pts=ms.map(m=>({v:soma(doMes(m)),t:MESES[m.slice(5)-1]+'/'+m.slice(2,4),l:MES3[m.slice(5)-1],hj:m===hj.slice(0,7)}));
+  $('dDiasT').textContent='Mês a mês'}
+ else{const[y,m]=mes.split('-').map(Number),nd=new Date(y,m,0).getDate(),pd=Array(nd).fill(0);
+  it.forEach(x=>{const d=Number(x.data.slice(8));if(d>=1&&d<=nd)pd[d-1]+=x.valor});
+  pts=pd.map((v,i)=>({v,t:'Dia '+(i+1),l:[1,5,10,15,20,25,nd].includes(i+1)?i+1:'',hj:mes+'-'+p2(i+1)===hj}));
+  $('dDiasT').textContent='Dia a dia'}
+ const md=Math.max(1,...pts.map(p=>p.v));
+ $('dDias').innerHTML=pts.map(p=>`<div class="${p.hj?'hj':''}" style="height:${p.v/md*100}%" data-tip="${esc(p.t)}: ${brl(p.v)}"></div>`).join('');
+ $('dEixo').innerHTML=pts.map(p=>`<span>${p.l}</span>`).join('');
+ $('d6Box').style.display=tudo?'none':'';
  const ms=[5,4,3,2,1,0].map(k=>addMes(mes,-k)),vs=ms.map(m=>soma(doMes(m))),m6=Math.max(1,...vs);
  $('d6').innerHTML=vs.map((v,i)=>`<div class="${i===5?'hj':''}" style="height:${v/m6*100}%" data-tip="${MESES[ms[i].slice(5)-1]}: ${brl(v)}"></div>`).join('');
  $('d6e').innerHTML=ms.map((m,i)=>`<span>${MES3[m.slice(5)-1]}<br><b style="color:var(--ink)">${brl0(vs[i])}</b></span>`).join('')}
@@ -381,7 +417,7 @@ $('fCat').innerHTML='<option value="">Todas as categorias</option>'+CATS.map(([k
 $('busca').addEventListener('input',renderLista);$('fCat').addEventListener('change',renderLista);
 function renderLista(){
  const q=$('busca').value.trim().toLowerCase(),fc=$('fCat').value;
- const it=doMes(mes).filter(x=>(!fc||x.cat===fc)&&(!q||(x.desc+' '+x.quem+' '+(x.dona||'')+' '+catN(x.cat)).toLowerCase().includes(q))).sort((a,b)=>b.data.localeCompare(a.data)||b.criadoEm-a.criadoEm);
+ const it=itens().filter(x=>(!fc||x.cat===fc)&&(!q||(x.desc+' '+x.quem+' '+(x.dona||'')+' '+catN(x.cat)).toLowerCase().includes(q))).sort((a,b)=>b.data.localeCompare(a.data)||b.criadoEm-a.criadoEm);
  $('lQtd').textContent=it.length+(it.length===1?' lançamento':' lançamentos');$('lTot').textContent=brl(soma(it));
  if(!it.length){$('lItens').innerHTML='<div class="empty">Nenhum lançamento aqui. Toque em “+ Lançar gasto” para começar.</div>';return}
  const g={};it.forEach(x=>(g[x.data]??=[]).push(x));
@@ -419,6 +455,7 @@ function renderTudo(){renderPainel();renderLista();renderLog();renderForm()}
 
 /* ---------- início ---------- */
 $('data').value=hoje();
+setModo(modoV);
 ir(location.hash.slice(1)||'painel');renderTudo();
 
 if(!API.startsWith('https://')){marcarErro('Falta configurar: cole o endereço do Apps Script na linha "const API" do arquivo index.html.')}
